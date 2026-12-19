@@ -1,0 +1,5 @@
+pip install flask
+pip install nltk
+pip install scikit-learn
+pip install PyPDF2
+python -m nltk.downloader punkt punkt_tab stopwords wordnet
