@@ -29,6 +29,26 @@ def extractPDF(pdf):
         text = text + page.extract_text()
     return text
 
+SKILLS_DB = {
+    "python", "java", "javascript", "typescript", "c++", "c#", "go", "rust",
+    "sql", "nosql", "mongodb", "postgresql", "mysql", "redis",
+    "html", "css", "react", "angular", "vue", "node", "express", "flask", "django", "fastapi",
+    "machine learning", "ml", "deep learning", "nlp", "nlu", "ai", "computer vision",
+    "tensorflow", "pytorch", "scikit-learn", "pandas", "numpy", "spacy", "nltk",
+    "aws", "azure", "gcp", "docker", "kubernetes", "git", "ci/cd", "linux",
+    "rest api", "restful", "graphql", "microservices", "agile", "scrum"
+}
+
+def analyze_keywords(clean_resume, clean_jd):
+    jd_lower = clean_jd.lower()
+    resume_lower = clean_resume.lower()
+
+    jd_skills = [skill for skill in SKILLS_DB if skill in jd_lower]
+
+    matched = sorted([s for s in jd_skills if s in resume_lower])
+    missing = sorted([s for s in jd_skills if s not in resume_lower])
+
+    return matched, missing
 
 app = Flask(__name__)
 
@@ -57,11 +77,12 @@ def home():
         hybrid_score = (0.6 * semantic_score) + (0.4 * cs)  
 
         msg = (
-            f"Hybrid Score: {round(hybrid_score * 100, 2)}% "
-            f"(Semantic: {round(semantic_score * 100, 2)}%, "
-            f"TF-IDF: {round(cs * 100, 2)}%)"
+            f"Hybrid Score: {hybrid_score * 100:.2f}% "
+            f"(Semantic: {semantic_score * 100:.2f}%, "
+            f"TF-IDF: {cs * 100:.2f}%)"
         )
-        return render_template("home.html", msg=msg)
+        matched, missing = analyze_keywords(clean_resume, clean_jd)
+        return render_template("home.html", msg=msg, matched=matched, missing=missing)
 
     else:
         return render_template("home.html")

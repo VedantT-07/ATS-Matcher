@@ -117,17 +117,28 @@
         <div id="result" class="result">
             {{ msg }}
         </div>
+        {% if matched or missing %}
+            <div class="result" style="margin-top: 16px; text-align: left; font-size: 13px;">
+                <p style="color: #16a34a; text-align: left; margin-bottom: 8px;">
+                    <strong>Matched Keywords ({{ matched | length }}):</strong>
+                    {{ matched | join(", ") if matched else "None" }}
+                </p>
+                <p style="color: #dc2626; text-align: left; margin-bottom: 0;">
+                    <strong>Missing Keywords ({{ missing | length }}):</strong>
+                    {{ missing | join(", ") if missing else "None" }}
+                </p>
+            </div>
+        {% endif %}
         <script>
             setTimeout(function () {
-                var r = document.getElementById("result");
-                if (r) {
+                document.querySelectorAll(".result").forEach(function (r) {
                     r.style.transition = "opacity 0.5s ease";
                     r.style.opacity = "0";
                     setTimeout(function () {
                         r.remove();
                     }, 500);
-                }
-            }, 5000);
+                });
+            }, 10000);
         </script>
     </div>
 
