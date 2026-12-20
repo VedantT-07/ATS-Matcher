@@ -8,8 +8,10 @@ from nltk.stem import WordNetLemmatizer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+from sentence_transformers import SentenceTransformer
 wnl = WordNetLemmatizer()
 tv = TfidfVectorizer()
+sentence_model = SentenceTransformer('all-MiniLM-L6-v2')
 
 def cleaner(text):
     text = text.lower()
@@ -49,7 +51,16 @@ def home():
 
         cs = cosine_similarity(vector1, vector2)[0][0]
 
-        msg = "Score is " + str(round(cs * 100, 2)) + "%"
+        embeddings = sentence_model.encode([resume_text, jd_text])
+        semantic_score = cosine_similarity([embeddings[0]], [embeddings[1]])[0][0]
+
+        hybrid_score = (0.6 * semantic_score) + (0.4 * cs)  
+
+        msg = (
+            f"Hybrid Score: {round(hybrid_score * 100, 2)}% "
+            f"(Semantic: {round(semantic_score * 100, 2)}%, "
+            f"TF-IDF: {round(cs * 100, 2)}%)"
+        )
         return render_template("home.html", msg=msg)
 
     else:
