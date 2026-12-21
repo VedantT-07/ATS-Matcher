@@ -9,6 +9,9 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 from sentence_transformers import SentenceTransformer
+import csv
+import io
+
 wnl = WordNetLemmatizer()
 tv = TfidfVectorizer()
 sentence_model = SentenceTransformer('all-MiniLM-L6-v2')
@@ -108,6 +111,29 @@ def home():
 
     else:
         return render_template("home.html")
+
+@app.route("/export-csv")
+def export_csv():
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Rank", "Filename", "Hybrid Score (%)", "Semantic Score (%)", "TF-IDF Score (%)", "Matched Keywords", "Missing Keywords"])
+
+    for idx , r in enumerate(LAST_RESULTS, start=1):
+        writer.writerow([
+            idx,
+            r["filename"],
+            f"{r['hybrid_score']:.2f}",
+            f"{r['semantic_score']:.2f}",
+            f"{r['tfidf_score']:.2f}",
+            ", ".join(r["matched"]),
+            ", ".join(r["missing"]),
+        ])
+
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=ats_ranking.csv"},
+    )
 
 if __name__ == "__main__":
     app.run(debug=True, use_reloader=True)
