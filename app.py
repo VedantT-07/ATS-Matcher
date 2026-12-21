@@ -8,13 +8,14 @@ from nltk.stem import WordNetLemmatizer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from sentence_transformers import SentenceTransformer
+import os
+import requests
 import csv
 import io
 
 wnl = WordNetLemmatizer()
 tv = TfidfVectorizer()
-sentence_model = SentenceTransformer('all-MiniLM-L6-v2')
+GEMINI_EMBED_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent"
 LAST_RESULTS = []
 
 def cleaner(text):
@@ -54,6 +55,20 @@ def analyze_keywords(clean_resume, clean_jd):
 
     return matched, missing
 
+def get_embedding(text):
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        return None
+    resp = requests.post(
+        f"{GEMINI_EMBED_URL}?key={api_key}",
+        json={"content": {"parts": [{"text": text[:2000]}]}},
+        timeout=15,
+    )
+    if resp.status_code == 200:
+        return resp.json()["embedding"]["values"]
+    print("Gemini error:", resp.status_code, resp.text[:200])
+    return None
+
 def score_resume(resume_text, jd_text):
     clean_resume = cleaner(resume_text)
     clean_jd = cleaner(jd_text)
@@ -65,10 +80,16 @@ def score_resume(resume_text, jd_text):
 
     cs = float(cosine_similarity(vector1, vector2)[0][0])
 
-    embeddings = sentence_model.encode([resume_text, jd_text])
-    semantic_score = float(cosine_similarity([embeddings[0]], [embeddings[1]])[0][0])
+    emb1 = get_embedding(resume_text)
+    emb2 = get_embedding(jd_text)
 
-    hybrid_score = (0.6 * semantic_score) + (0.4 * cs)
+    if emb1 is not None and emb2 is not None:
+        semantic_score = float(cosine_similarity([emb1], [emb2])[0][0])
+        hybrid_score = (0.6 * semantic_score) + (0.4 * cs)
+    else:
+        semantic_score = 0.0
+        hybrid_score = cs
+        
     matched, missing = analyze_keywords(clean_resume, clean_jd)
 
     return {
