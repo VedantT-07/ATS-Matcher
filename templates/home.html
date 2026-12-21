@@ -14,7 +14,8 @@
         body {
             margin: 0;
             background: #f6f7fb;
-            height: 100vh;
+            min-height: 100vh;
+            padding: 32px 0;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -22,7 +23,7 @@
 
         .container {
             background: #ffffff;
-            width: 420px;
+            width: 640px;
             padding: 32px;
             border-radius: 14px;
             box-shadow: 0 10px 30px rgba(0,0,0,0.08);
@@ -104,29 +105,41 @@
 
         <form method="POST" enctype="multipart/form-data">
             
-            <label>Resume (PDF)</label>
-            <input type="file" name="resume_pdf" accept=".pdf" required>
+            <label>Resumes (PDF — select one or more)</label>
+            <input type="file" name="resume_pdfs" accept=".pdf" multiple required>
 
-            <label>Job Description (PDF)</label>
-            <input type="file" name="jd_pdf" accept=".pdf" required>
+            <label>Paste Job Description (or upload PDF below)</label>
+            <textarea name="jd_text" rows="4" placeholder="Paste job description here..." style="width:100%; padding:10px; border-radius:10px; border:1px solid #d1d5db; margin-bottom:14px;"></textarea>
+
+            <label>Job Description (PDF — optional)</label>
+            <input type="file" name="jd_pdf" accept=".pdf">
 
             <input type="submit" value="Check Match">
 
         </form>
 
-        <div id="result" class="result">
-            {{ msg }}
-        </div>
-        {% if matched or missing %}
-            <div class="result" style="margin-top: 16px; text-align: left; font-size: 13px;">
-                <p style="color: #16a34a; text-align: left; margin-bottom: 8px;">
-                    <strong>Matched Keywords ({{ matched | length }}):</strong>
-                    {{ matched | join(", ") if matched else "None" }}
-                </p>
-                <p style="color: #dc2626; text-align: left; margin-bottom: 0;">
-                    <strong>Missing Keywords ({{ missing | length }}):</strong>
-                    {{ missing | join(", ") if missing else "None" }}
-                </p>
+        {% if error %}
+            <div class="result" style="color: #dc2626;">{{ error }}</div>
+        {% endif %}
+
+        {% if results %}
+            <div class="result" style="margin-top: 20px; text-align: left;">
+                {% for r in results %}
+                    <div style="border:1px solid #e5e7eb; border-radius:10px; padding:12px; margin-bottom:12px; color:#111827; font-weight:normal;">
+                        <strong>#{{ loop.index }} — {{ r.filename }}</strong>
+                        <p style="margin:6px 0; text-align:left; font-size:14px;">
+                            Hybrid: <b>{{ "%.2f"|format(r.hybrid_score) }}%</b> |
+                            Semantic: {{ "%.2f"|format(r.semantic_score) }}% |
+                            TF-IDF: {{ "%.2f"|format(r.tfidf_score) }}%
+                        </p>
+                        <p style="margin:4px 0; text-align:left; color:#16a34a; font-size:13px;">
+                            <b>Matched ({{ r.matched | length }}):</b> {{ r.matched | join(", ") if r.matched else "None" }}
+                        </p>
+                        <p style="margin:4px 0; text-align:left; color:#dc2626; font-size:13px;">
+                            <b>Missing ({{ r.missing | length }}):</b> {{ r.missing | join(", ") if r.missing else "None" }}
+                        </p>
+                    </div>
+                {% endfor %}
             </div>
         {% endif %}
         <script>
@@ -138,7 +151,7 @@
                         r.remove();
                     }, 500);
                 });
-            }, 10000);
+            }, 30000);
         </script>
     </div>
 

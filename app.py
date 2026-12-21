@@ -12,6 +12,7 @@ from sentence_transformers import SentenceTransformer
 wnl = WordNetLemmatizer()
 tv = TfidfVectorizer()
 sentence_model = SentenceTransformer('all-MiniLM-L6-v2')
+LAST_RESULTS = []
 
 def cleaner(text):
     text = text.lower()
@@ -50,39 +51,60 @@ def analyze_keywords(clean_resume, clean_jd):
 
     return matched, missing
 
+def score_resume(resume_text, jd_text):
+    clean_resume = cleaner(resume_text)
+    clean_jd = cleaner(jd_text)
+
+    vectors = tv.fit_transform([clean_resume, clean_jd])
+
+    vector1 = vectors[0]
+    vector2 = vectors[1]
+
+    cs = float(cosine_similarity(vector1, vector2)[0][0])
+
+    embeddings = sentence_model.encode([resume_text, jd_text])
+    semantic_score = float(cosine_similarity([embeddings[0]], [embeddings[1]])[0][0])
+
+    hybrid_score = (0.6 * semantic_score) + (0.4 * cs)
+    matched, missing = analyze_keywords(clean_resume, clean_jd)
+
+    return {
+        "hybrid_score": round(hybrid_score * 100, 2),
+        "semantic_score": round(semantic_score * 100, 2),
+        "tfidf_score": round(cs * 100, 2),
+        "matched": matched,
+        "missing": missing,
+    }
+
 app = Flask(__name__)
 
 @app.route("/", methods=["POST","GET"])
 def home():
+    global LAST_RESULTS
     if request.method == "POST":
-        resume_pdf = request.files["resume_pdf"]
-        jd_pdf = request.files["jd_pdf"]
+        resume_files = request.files.getlist("resume_pdfs")
+        jd_text = request.form.get("jd_text", "").strip()
+        jd_pdf = request.files.get("jd_pdf")
 
-        resume_text = extractPDF(resume_pdf)
-        jd_text = extractPDF(jd_pdf)
+        if not jd_text and jd_pdf and jd_pdf.filename:
+            jd_text = extractPDF(jd_pdf)
 
-        clean_resume = cleaner(resume_text)
-        clean_jd = cleaner(jd_text)
+        if not jd_text or not resume_files:
+            return render_template("home.html", error="Please provide a Job Description and at least one Resume")
 
-        vectors = tv.fit_transform([clean_resume, clean_jd])
+        results = []
+        for pdf in resume_files:
+            if not pdf.filename:
+                continue
+            resume_text = extractPDF(pdf)
+            scores = score_resume(resume_text, jd_text)
+            scores["filename"] = pdf.filename
+            results.append(scores)
 
-        vector1 = vectors[0]
-        vector2 = vectors[1]
+        results.sort(key=lambda x: x["hybrid_score"], reverse=True)
+        LAST_RESULTS = results
 
-        cs = cosine_similarity(vector1, vector2)[0][0]
-
-        embeddings = sentence_model.encode([resume_text, jd_text])
-        semantic_score = cosine_similarity([embeddings[0]], [embeddings[1]])[0][0]
-
-        hybrid_score = (0.6 * semantic_score) + (0.4 * cs)  
-
-        msg = (
-            f"Hybrid Score: {hybrid_score * 100:.2f}% "
-            f"(Semantic: {semantic_score * 100:.2f}%, "
-            f"TF-IDF: {cs * 100:.2f}%)"
-        )
-        matched, missing = analyze_keywords(clean_resume, clean_jd)
-        return render_template("home.html", msg=msg, matched=matched, missing=missing)
+        return render_template("home.html", results=results)
 
     else:
         return render_template("home.html")
